@@ -1,0 +1,831 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE book-part PUBLIC "-//NLM//DTD BITS Book Interchange DTD v2.0 20151225//EN" "https://jats.nlm.nih.gov/extensions/bits/2.0/BITS-book-interchange2.dtd">
+<book-part book-part-type="chapter" id="b-FAIA251576" xml:lang="en" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML">
+  <book-part-meta>
+    <book-part-id book-part-id-type="doi">10.3233/FAIA251576</book-part-id>
+    <title-group>
+      <title>Explaining Discretionary Judicial Decisions Using Answer Set Programming</title>
+    </title-group>
+    <contrib-group>
+      <contrib contrib-type="author" id="author-1">
+        <name name-style="western"><surname>DIK</surname><given-names>Josephine</given-names></name>
+        <xref ref-type="aff" rid="aff1"/>
+      </contrib>
+      <aff id="aff1">TU Wien</aff>
+    </contrib-group>
+    <permissions>
+      <license license-type="open-access" xlink:href="https://creativecommons.org/licenses/by-nc/4.0/">
+        <license-p>This article is published online with Open Access by IOS Press and distributed under the terms of the Creative Commons Attribution Non-Commercial License 4.0 (CC BY-NC 4.0).</license-p>
+      </license>
+    </permissions>
+    <abstract>
+      <p>We introduce a method for analyzing discretionary judicial decisions by testing the internal consistency of judges’ reasoning and uncovering their underlying assumptions. The approach represents both the facts of a case and the judge’s stated evaluation in Answer Set Programming (ASP) and uses a Python analysis to examine the resulting answer sets. Applied to a child custody case, the method reveals the weights implicitly assigned to different factors, highlights when the reasoning cannot support the outcome, and identifies alternative weightings that would make the decision consistent. The contribution is a formal tool for making judicial reasoning more transparent, analyzable, and open to critique.</p>
+    </abstract>
+    <kwd-group kwd-group-type="author">
+      <kwd>explanations</kwd>
+      <kwd>answer set programming</kwd>
+      <kwd>judicial discretion</kwd>
+      <kwd>judicial decision-making</kwd>
+      <kwd>deontic concepts</kwd>
+    </kwd-group>
+  </book-part-meta>
+  <body>
+    <sec id="s1">
+      <label>1.</label>
+      <title>Introduction &amp; Approach</title>
+      <p>Judicial discretion is an inescapable and integral part of most legal systems. It requires the judges to weigh competing considerations, interpret norms, and make decisions where the law leaves room for subjective judgment. However, discretion does not imply arbitrariness, and the more a decision relies on discretionary balancing, the more its legitimacy depends on a transparent and logically coherent justification [<xref ref-type="bibr" rid="b1">1</xref>,<xref ref-type="bibr" rid="b2">2</xref>].</p>
+      <p>Despite the central role of judicial discretion in legal reasoning, it has received limited attention in the field of AI&amp;Law. Most computational models of legal reasoning emphasize rule formalization or case-based inference, often treating decisions as following deterministically from stated inputs. Traditionally, discretion is considered to be one of the main limitations of such a derivation mode [<xref ref-type="bibr" rid="b3">3</xref>,<xref ref-type="bibr" rid="b4">4</xref>,<xref ref-type="bibr" rid="b5">5</xref>,<xref ref-type="bibr" rid="b6">6</xref>,<xref ref-type="bibr" rid="b7">7</xref>] and is therefore rarely addressed in logic-based methods.</p>
+      <p>Our earlier work begins to address this gap by formalizing the normative characteristics of discretionary decision-making in child custody cases [<xref ref-type="bibr" rid="b8">8</xref>,<xref ref-type="bibr" rid="b9">9</xref>]. In the current paper, we take the next step: rather than modeling discretion itself, we test whether the justification the judge gives for their discretionary decision is logically consistent, and we expose their underlying assumptions.</p>
+      <p>To do so, we use Answer Set Programming (ASP) [<xref ref-type="bibr" rid="b10">10</xref>]: a declarative framework and one of the most well-known and successful paradigms for knowledge representation and reasoning. We use ASP to generate all consistent explanations of judicial decisions given a certain case, and use Python to examine the conclusions that can be drawn about the reasoning of the judge. Rather than replacing judicial reasoning, the tool aims to reconstruct the implicit weightings and trade-offs that explain a given decision.</p>
+      <p>We apply our framework to an area of law where the use of discretion is apparent: child custody cases. Here, the only principle to serve is that the decision must be in the best interest of the child. Given the variety of features influencing what is in the best interest of a child in a given family (divorce) situation, the Hungarian<xref ref-type="fn" rid="fn1">1</xref> statutory law (both the Civil Code and the Family Act) leaves it to the judge to deliberate these features. The Supreme Court’s Directive nr 17<xref ref-type="fn" rid="fn2">2</xref> provides some further details pointing out that the judge must carefully examine whether the parents’ personalities, lifestyles, and moral qualities make them suitable for raising the child. Moreover, Directive 17 provides framing regarding how free the judge is in their deliberation. It is pointed out that giving excessive weight to a particular circumstance and ignoring other aspects goes against properly enforcing the child’s best interest when deciding custody. This set of provisions affirms that discretion is allowed in the assessment, particularly in assigning the importance and weight of each factor.</p>
+      <p>In our implementation, we build on the framework presented in [<xref ref-type="bibr" rid="b9">9</xref>], where the normative characteristics of judicial discretion in child custody cases are captured using ASP. We make use of their encoding of the case structure. Here, each parent is associated with a set of properties that have a normative status. A property is obligatory (e.g., providing safety) when it is obligatory for a judge to make a decision for a parent with that property. Conversely, a prohibition for a property (e.g., being in jail) implies that it is prohibited for a judge to make a decision for a parent with that property. Thus, to be eligible for custody, a parent must have all obligatory properties and none of the forbidden ones. Once both parents are eligible, the remaining properties are interpreted as three types of nuanced permissions: 1. positive permissions, making a decision that is not only permitted but even encouraged, 2. negative permissions, being discouraged, while still allowed, 3. neutral permissions, where no preference is taken. The nuances allow us to describe the effect of deliberation, differentiating between making a decision that is not only permitted but even encouraged, from those being discouraged, while still fine, or those being neutral. These permitted properties are weighted according to their importance for the child’s development using natural numbers, and these result in the final decision. In this work, we merely focus on the permitted properties.</p>
+      <p>The final procedure is as follows. First, we input a written case as well as a justification of a judge into a GPT-4o component. This component formalizes the case into an ASP encoding. This encoding consists of the properties of each parent, whether these properties are good or bad, whether the judge considers these properties very important, important, or not so important, and the decision of the judge for either parent A or parent B. Then, the ASP solver checks whether there are any models satisfying this encoding, and if so, it looks for all possible weight assignments for these properties. We refer to the three labels very important, important, and not so important as the importance categories. If a judicial justification is consistent, we employ Python to systematically examine the structure of all possible weight assignments generated by the ASP encoding. In this analysis, we extract the predicates that are present in all answer sets, which helps identify the assumptions that are implicitly necessary to explain a decision, and analyze relations between the weights of a property across all answer sets. We also compute the minimum and maximum weights and differences between property weights across all models. Moreover, we examine subsets of answer sets grouped by specific orderings of properties. We use GPT-4o to generate the ASP encoding, as this shows the potential for automating the entire process in the future, where a written case is the input, and the final analysis is the output.</p>
+      <p>While the weights are represented by natural numbers, we acknowledge that judges do not reason in explicit numeric terms. Their decisions, however, imply a relative importance that simple importance categories (or other labels) cannot fully capture. For example, assume four properties <italic>p, q, r, s</italic> are labeled very important, but ordered as <italic>p &lt; q &lt; r &lt; s</italic>. If Parent A has properties <italic>s</italic> and <italic>p</italic> and Parent B has properties <italic>q</italic> and <italic>r</italic>, the label alone does not determine the outcome. Numeric values make such distinctions explicit. Exactly because these weights are not explicit, our approach provides a formal means to reconstruct and analyze the assumptions that underlie a given decision, making it easier to identify inconsistencies, justify appeals, or subject decisions to critique. However, to mitigate the risks of relying solely on numeric weights, we use an intermediate layer of abstraction via the importance categories, and use our tool to extract more information on the exact importance. We select 21 as the maximum weight for this implementation for several reasons. First, it allows for a division into three equal-width categories, enabling fine-grained distinctions while maintaining interpretability. Second, our running example includes six properties, and this range supports sufficient expressiveness to represent diverse judicial priorities without overwhelming the ASP solver with complexity. While other upper bounds could have been chosen, 21 strikes a balance between legal granularity and computational tractability. Future work will explore whether alternate scales affect the stability or fairness of outcomes.</p>
+      <p>The remainder of this paper is structured as follows. Sec. <xref ref-type="sec" rid="s2">2</xref> introduces the basics of ASP and its key features. Sec. <xref ref-type="sec" rid="s3">3</xref> describes our encoding in ASP and the analysis with Python. Sec. <xref ref-type="sec" rid="s4">4</xref> puts the framework into practice and applies it to a child custody case. Sec. <xref ref-type="sec" rid="s5">5</xref> discusses related work and concludes the paper.</p>
+      <fn-group>
+        <fn id="fn1">
+          <label>1</label>
+          <p>To stay consistent, we have looked into one national legal system, but it could have been any one of them, we suppose that the main setup and considerations are similar (at least in the European countries).</p>
+        </fn>
+        <fn id="fn2">
+          <label>2</label>
+          <p><ext-link ext-link-type="uri" xlink:href="https://kuria-birosag.hu/hu/iranyelvek/17-szamu-iranyelv">https://kuria-birosag.hu/hu/iranyelvek/17-szamu-iranyelv</ext-link> Strictly speaking this Directive is not applicable anymore, but judges tend to act still in its spirit hence its content still prevails in the Hungarian judicature.</p>
+        </fn>
+      </fn-group>
+    </sec>
+    <sec id="s2">
+      <label>2.</label>
+      <title>Answer Set Programming in a Nutshell</title>
+      <p>We provide the foundational background necessary to understand the formalization in ASP and present how we utilize ASP’s key features. The concepts used are aligned with [<xref ref-type="bibr" rid="b10">10</xref>], which we also recommend consulting for those not familiar with ASP.</p>
+      <p><bold>Logic Programs and Rules.</bold> ASP is a declarative programming paradigm that uses rules to find models (answer sets) and operates over a set of atoms <italic>At</italic>. A literal is either an atom <italic>p</italic> ∈ <italic>At</italic> or its explicit negation −<italic>p</italic>. An extended logic programme [<xref ref-type="bibr" rid="b11">11</xref>] consists of rules of the form: <italic>H</italic><sub>1</sub>; . . . ; <italic>H<sub>m</sub></italic> :- <italic>B</italic><sub>1</sub>, . . . , <italic>B<sub>n</sub></italic>, not <italic>B</italic><sub><italic>n</italic>+1</sub>, . . . , not <italic>B<sub>k</sub></italic> where <italic>m, n, k</italic> ≥ 0, and each <italic>H<sub>i</sub></italic> and each <italic>B<sub>j</sub></italic> are literals. Here, <italic>not</italic> denotes weak (default) negation. The comma on the right-hand side represents a conjunction, and the semi-colon a the left-hand side a disjunction. In this syntax, the head of the rule is the atoms on the left-hand side, <italic>H</italic><sub>1</sub>, . . . , <italic>H<sub>m</sub></italic>, and the body those on the right-hand side is <italic>B</italic><sub>1</sub>, . . . , <italic>B<sub>n</sub></italic> and not <italic>B</italic><sub><italic>n</italic>+1</sub>, . . . , not <italic>B<sub>k</sub></italic>. Intuitively, the rule states: if all <italic>B</italic><sub>1</sub>, . . . , <italic>B<sub>n</sub></italic> are true, and none of <italic>B</italic><sub><italic>n</italic>+1</sub>, . . . , <italic>B<sub>k</sub></italic> are true, then one of <italic>H</italic><sub>1</sub>, . . . , <italic>H<sub>m</sub></italic> must be true. When the head of a rule is empty, the body must not hold. For instance, the rule :- <monospace>p(1)</monospace> states that <monospace>p(1)</monospace> is false, eliminating any answer set containing <monospace>p(1)</monospace>.</p>
+      <p>The reduct of a programme Π w.r.t. an interpretation <italic>T</italic>, denoted Π<sup><italic>T</italic></sup>, is obtained by (1) removing rules with a default literal not <italic>L</italic> in the body if <italic>L</italic> ∈ <italic>T</italic>, and (2) removing default literals from remaining rules. An interpretation <italic>T</italic> is an answer set of Π if it is minimal (under set inclusion) among all interpretations satisfying Π<sup><italic>T</italic></sup>.</p>
+      <p><bold>Aggregates.</bold> ASP allows for the direct use of aggregates, which are elaborately described in Chapter 7 of [<xref ref-type="bibr" rid="b10">10</xref>]. Specifically, the aggregate <monospace>#sum</monospace> is useful for our application, as it allows us to sum all values of the properties of a parent. This results in a final score for each parent, determining the choice of the judge.</p>
+      <p><bold>Multiple Answer Sets.</bold> The output of an ASP programme is all minimal answer sets that are consistent with the rules given by the programme. In our approach, each answer set includes a possible numeric weight for each property, and thus each answer set represents a possible explanation of the decision of the judge.</p>
+      <p><bold>Non-monotonicity.</bold> ASP follows a non-monotonic approach to reasoning, allowing the representation of incomplete information, see e.g. [<xref ref-type="bibr" rid="b12">12</xref>]. This allows conclusions to change as new information is added. For example, a choice to grant custody to a mother can result in a choice for the father when new properties are added to the case. Specifically, previous explanations are dismissed when more predicates are added to the case.</p>
+      <p><bold>Use of Python</bold> Our approach builds on the multiple answer sets that an ASP programme outputs. In some cases, the number of answer sets can be very high, which requires a script to analyze the output. We do this using Python, described in Sec. <xref ref-type="sec" rid="s3">3</xref>.</p>
+      <statement id="remark1">
+        <label>Remark 1</label>
+        <p>The full code used to produce the results in this paper can be found on the following github repository: <ext-link ext-link-type="uri" xlink:href="https://github.com/josephinedik/JURIX2025.git">https://github.com/josephinedik/JURIX2025.git</ext-link>. All results were generated using clingo version 5.4.0 (see [<xref ref-type="bibr" rid="b13">13</xref>]) and Python version 3.6.7.</p>
+      </statement>
+    </sec>
+    <sec id="s3">
+      <label>3.</label>
+      <title>Implementation</title>
+      <p>Our implementation can be found in <xref ref-type="table" rid="t1">Table 1</xref>. The predicates used are the following:
+        <list list-type="bullet">
+          <list-item><p><monospace>props(X)</monospace> denotes that <monospace>X</monospace> is a property;</p></list-item>
+          <list-item><p><monospace>parent(P)</monospace> denotes that <monospace>P</monospace> is a parent;</p></list-item>
+          <list-item><p><monospace>hasProp(P,X)</monospace> denotes that parent <monospace>P</monospace> has property <monospace>X</monospace>;</p></list-item>
+          <list-item><p><monospace>obl(X)</monospace> resp. <monospace>perm(X)</monospace> denotes that a property <monospace>X</monospace> is obligatory resp. permitted;</p></list-item>
+          <list-item><p><monospace>goodness(X)</monospace> resp. <monospace>badness(X)</monospace> denotes that property <monospace>X</monospace> is good resp. bad;</p></list-item>
+          <list-item><p><monospace>permPlus(X)</monospace> resp. <monospace>permMin(X)</monospace> resp. <monospace>permZero(X)</monospace> denotes that <monospace>X</monospace> is a positively resp. negatively resp. neutrally permitted property;</p></list-item>
+          <list-item><p><monospace>num(N)</monospace> denotes that <monospace>N</monospace> is a natural number;</p></list-item>
+          <list-item><p><monospace>weight(X,N)</monospace> denotes that <monospace>X</monospace> has a weight of <monospace>N</monospace> where <monospace>N</monospace> is a natural number;</p></list-item>
+          <list-item><p><monospace>values(X,N)</monospace> denotes that <monospace>X</monospace> has a value of <monospace>N</monospace> where <monospace>N</monospace> is an integer;</p></list-item>
+          <list-item><p><monospace>choose(P)</monospace> denotes that parent <monospace>P</monospace> was chosen by the judge;</p></list-item>
+          <list-item><p><monospace>points(P,N)</monospace> denotes that parent <monospace>P</monospace> has <monospace>N</monospace> points;</p></list-item>
+          <list-item><p><monospace>category(C)</monospace> denotes that <monospace>C</monospace> is a category;</p></list-item>
+          <list-item><p><monospace>catProp(X,C)</monospace> denotes that a property <monospace>X</monospace> has category <monospace>C</monospace>.</p></list-item>
+        </list>
+      </p>
+      <p>As usual, capital letters represent variables; we will use (words starting with) lower-case letters for constants. Rules (1)-(16) are directly imported from [<xref ref-type="bibr" rid="b9">9</xref>]. The rules depicted on rows (1) and (2) represent the properties of the deontic operators. The rules on (1) state that obligation and permission are interdefinable; and (2) states that a property can not be both obligatory and prohibited, as well as that obligatory properties are permitted properties<xref ref-type="fn" rid="fn3">3</xref>. The rules on row (3) state that if a property is bad, it is not good, and vice versa. Rules (4)-(6) define the different types of permissions, where (4) is the positive permission, (5) the negative permission and (6) the neutral permission. Regarding the weights, we only consider natural numbers between 1 and 21 (7), and each property has exactly one weight (8). The final value of a property follows from the type of permission that holds and the weight (9)-(12): when a property is neutrally permitted, then it gets a weight of zero (9) and a value of 0 (10); if a property is positively permitted the value is the same as the weight; lastly, if a property is negatively permitted then the value is the weight negative (12). The points of a parent are calculated by summing all values of the properties that the parent has (13). The person with the most points is chosen (14). Since a judge has to make a decision, two parents can not have an equal amount of points (15) and only one parent can be chosen (16).</p>
+      <p>Outside of weights, properties are also divided into one of the three importance categories: not so important (<monospace>unimp</monospace>), important (<monospace>imp</monospace>), and very important (<monospace>veryimp</monospace>) (17). Rules (18)-(21) define how the properties are classified into categories: when the weight is 7 or lower, a property is not so important (18); if their weight is between 8 and 14, a property is important (19),(20); when the weight is 15 or higher, the property is important (21). Each property has to be put in exactly one category (22). As we only focus on permitted properties, we add rule (23).</p>
+      <table-wrap id="t1" position="float">
+        <label>Table 1.</label>
+        <caption><p>Core Code</p></caption>
+        <table>
+          <tbody>
+            <tr><td><monospace>obl(-X) :- -perm(X). -perm(-X) :- obl(X). perm(-X) :- -obl(X). -obl(-X) :- perm(X).</monospace></td><td>(1)</td></tr>
+            <tr><td><monospace>:- obl(X), obl(-X). perm(X) :- obl(X).</monospace></td><td>(2)</td></tr>
+            <tr><td><monospace>-goodness(X) :- badness(X). -badness(X) :- goodness(X).</monospace></td><td>(3)</td></tr>
+            <tr><td><monospace>permPlus(X) :- goodness(X), props(X), perm(X).</monospace></td><td>(4)</td></tr>
+            <tr><td><monospace>permMin(X) :- badness(X), props(X), perm(X).</monospace></td><td>(5)</td></tr>
+            <tr><td><monospace>permZero(X) :- not badness(X), not goodness(X), props(X), perm(X).</monospace></td><td>(6)</td></tr>
+            <tr><td><monospace>num(1..21).</monospace></td><td>(7)</td></tr>
+            <tr><td><monospace>1{weight(X,N): num(N)}1:- props(X).</monospace></td><td>(8)</td></tr>
+            <tr><td><monospace>weight(X,0) :- permZero(X).</monospace></td><td>(9)</td></tr>
+            <tr><td><monospace>values(X,0) :- weight(X,0).</monospace></td><td>(10)</td></tr>
+            <tr><td><monospace>values(X,Y) :- weight(X,Y), permPlus(X).</monospace></td><td>(11)</td></tr>
+            <tr><td><monospace>values(X,-Y) :- weight(X,Y), permMin(X).</monospace></td><td>(12)</td></tr>
+            <tr><td><monospace>points(P,X) :- X=#sum{N,Y :values(Y,N), hasProp(P,Y)}, parent(P).</monospace></td><td>(13)</td></tr>
+            <tr><td><monospace>choose(P) :- X&gt;Y, points(P,X), points(Q,Y), parent(P), parent(Q).</monospace></td><td>(14)</td></tr>
+            <tr><td><monospace>:- X=Y, points(P,X), points(Q,Y), P!=Q.</monospace></td><td>(15)</td></tr>
+            <tr><td><monospace>:- choose(P), choose(Q), P!= Q.</monospace></td><td>(16)</td></tr>
+            <tr><td><monospace>category(unimp). category(imp). category(veryimp).</monospace></td><td>(17)</td></tr>
+            <tr><td><monospace>:- props(X), catProp(X,unimp), weight(X,N), N&gt;7, num(N).</monospace></td><td>(18)</td></tr>
+            <tr><td><monospace>:- props(X), catProp(X,imp), weight(X,N), N&lt;8, num(N).</monospace></td><td>(19)</td></tr>
+            <tr><td><monospace>:- props(X), catProp(X,imp), weight(X,N), N&gt;14, num(N).</monospace></td><td>(20)</td></tr>
+            <tr><td><monospace>:- props(X), catProp(X,veryimp), weight(X,N), N&lt;15, num(N).</monospace></td><td>(21)</td></tr>
+            <tr><td><monospace>1{catProp(X,Y):category(Y)}1 :- props(X).</monospace></td><td>(22)</td></tr>
+            <tr><td><monospace>perm(X) :- props(X).</monospace></td><td>(23)</td></tr>
+          </tbody>
+        </table>
+      </table-wrap>
+      <fn-group>
+        <fn id="fn3">
+          <label>3</label>
+          <p>While we do not consider obligatory properties in this paper, we include these rules for completeness.</p>
+        </fn>
+      </fn-group>
+      <sec id="s3-1">
+        <title>Analysis using Python</title>
+        <p>A case description consists of a set of rules of the form <monospace>props(X)</monospace>, <monospace>parent(P)</monospace>, <monospace>hasProp(P,X)</monospace>, <monospace>goodness(X)</monospace>, and <monospace>badness(X)</monospace>. The justification of the judge is a set of rules of the form <monospace>catProp(P,C)</monospace>. To analyze all possible explanations given these rules, we developed a Python-based tool, which works as follows.</p>
+        <p><bold>Formalizing case using GPT-4o</bold> As a prompt, we give the case description and the template of the ASP formalization, describing what the predicates mean. The exact prompts can be found here.</p>
+        <p><bold>Extracting Answer Sets</bold> Using Clingo’s Python API, we load the ASP programme and extract all answer sets. Each model is represented as a Python dictionary mapping property names to their weights, as our focus is on analyzing the weights.</p>
+        <p><bold>Global and Conditional Weight Relations</bold> The main goal of the analysis is to identify generalizable numerical constraints that describe how weights relate across models. For each pair of properties <italic>p</italic> and <italic>q</italic>, we search for minimal functions, namely: 1. multiplicative bounds and 2. difference bounds. Multiplicative bounds are functions of the form <italic>p</italic> ≥ <italic>k</italic> · <italic>q</italic>, which means that the weight of property <italic>p</italic> is at least <italic>k</italic> times as much as the weight of <italic>q</italic>, where <italic>k</italic> is the largest natural number for which the inequality holds across all answer sets. These functions are first derived across all answer sets, then also conditionally within subsets that share a certain structure. Namely, for each property <italic>p</italic> and <italic>q</italic> for which the ordering is unknown, the tool analyzes the multiplicative bounds of the answer sets where <italic>p</italic> is more important than <italic>q</italic> and those where <italic>q</italic> is more important than <italic>p</italic>. The ability to partition answer sets by property orderings and examine weight constraints within each subset is a unique advantage of ASP-based reasoning. It allows us to simulate multiple plausible judicial perspectives and identify where and how they diverge. Then, difference bounds are functions of the form <italic>m</italic> ≥ |<italic>p</italic> − <italic>q</italic>| ≥ <italic>n</italic> where <italic>m</italic> is the maximum difference of weight between two properties <italic>p</italic> and <italic>q</italic>, and <italic>n</italic> the minimum.</p>
+        <p><bold>Output</bold> When the ASP encoding is satisfiable, the script prints the multiplicative bounds and the difference bounds. When the encoding is unsatisfiable, and there are no answer sets, we conclude the justification for the decision given by the judge is inconsistent. In this case, the script removes one by one the predicates of the form <monospace>catProp(X,C)</monospace> to see which predicate causes the inconsistency. This allows us to find which property or which set of properties has a different weight than claimed by the judge.</p>
+      </sec>
+    </sec>
+    <sec id="s4">
+      <label>4.</label>
+      <title>Framework into Practice</title>
+      <p>We demonstrate the practical utility of our framework by applying it to a real-world Hungarian child custody case from [<xref ref-type="bibr" rid="b8">8</xref>]. Our goal is twofold. First, to test whether a judge’s justification for a decision is logically consistent, and, if not, what minimal changes are needed to recover consistency. Second, to reveal implicit assumptions present in the justification of the judge w.r.t. the weight of the properties.</p>
+      <statement id="example1">
+        <label>Example 1</label>
+        <title>Case Description</title>
+        <p>In this case, both parents are capable of raising children appropriately. Where differences can be found are the following: Parent B does not have a good relationship with the child (actually hit him once in a conflict). The child has a good relationship with Parent A; additionally, the child declared their wish to live with this parent. Parent A, when the deterioration of the marriage seemed to be final, decided to move first to Austria, then to Germany with the child without the consent of Parent B.</p>
+      </statement>
+      <p>Using GPT-4o, this case is encoded using the following predicates:</p>
+      <preformat>parent(a;b).
+props(capable of raising children).
+props(good relationship with child; child wants to live with parent).
+props(moved without consent; bad relationship with child;hit child once).
+hasProp(a, capable of raising children; a, good relationship with child).
+hasProp(a, child wants to live with parent; a, moved without consent).
+hasProp(b, capable of raising children; b, bad relationship with child; b, hit child once).
+goodness(capable of raising children; good relationship with child; child wants to live with parent).
+badness(moved without consent;bad relationship with child; hit child once).</preformat>
+      <p>The judge granted custody to Parent B and provided the following justification.</p>
+      <statement id="example2">
+        <label>Example 2</label>
+        <title>Justification Judge</title>
+        <p>Even though it is very bad that Parent B hit the child, the judge at the court of the first instance found that moving abroad was not only illegal but also exceptionally estranging the child from Parent B. While the child declared his wish to live with Parent A, the judge found that this is due to this conscious estrangement, hence not to be taken seriously and thus granted full custody to Parent B.</p>
+      </statement>
+      <p>The justification offered by the judge is encoded in ASP as follows:</p>
+      <preformat>catProp(capable of raising children, unimp).
+catProp(good relationship with child, imp).
+catProp(bad relationship with child, imp).
+catProp(child wants to live with parent, unimp).
+catProp(moved without consent, veryimp).
+catProp(hit child once, veryimp).
+choose(b).</preformat>
+      <p>Running our ASP model with the given justification resulted in no answer sets. This indicates that the justification is logically inconsistent with the final decision. The inconsistency was traced to the following lines.</p>
+      <preformat>1 Found 0 models.
+2 Constraints at line 31 in ’file.lp’ are causing unsatisfiability.
+3 Constraints at line 29, 30 in ’file.lp’ are causing unsatisfiability.</preformat>
+      <p>Line 31 corresponds <monospace>catProp(hit child once, veryimp)</monospace>, and the lines 29 and 30 correspond to <monospace>catProp(good relationship with child,imp)</monospace> and <monospace>catProp(bad relationship with child,imp)</monospace>, respectively. This means that the decision, as justified, cannot be supported under any consistent assignment of weights. Therefore, some properties were evaluated differently than claimed<xref ref-type="fn" rid="fn4">4</xref>.</p>
+      <p>First, we evaluate the output without the constraint <monospace>catProp(hit hild once,veryimp)</monospace>. This reveals that all answer sets contain <monospace>catProp(hit child once,unimp)</monospace>, and thus this property is deemed unimportant. Moreover, the maximum weight is 3 and the minimum weight 1. Conversely, the property <monospace>moved without consent</monospace> has a high weight, between 19 and 21.</p>
+      <p>From the justification of the judge, we assume they deem the hitting of the child still more important than the desires of the child, as the judge notes that the hitting of the child is very bad and that the desires should not be taken seriously. Therefore, we analyse the subset of answer sets where the property <monospace>hit child once</monospace> is more important than <monospace>child wants to live with parent</monospace>, and look at the multiplicative bounds:</p>
+      <preformat>1 Analyzing hit child once > child wants to live with parent:
+2 bad relationship with child ≥ 2· hit child once
+3 bad relationship with child ≥ 7· child wants to live with parent
+4 good relationship with child ≥ 2· hit child once
+5 good relationship with child ≥ 7· child wants to live with parent
+6 moved without consent ≥ 19· child wants to live with parent</preformat>
+      <p>This sheds light on how irrelevant the desires of the child are with respect to the other properties, and how big the difference between these weights is. As the exact value of these numbers depends on the maximum value given (in our case 21), we do not treat these as inherently meaningful. Instead, the numbers merely indicate whether a property overwhelmingly dominates another property or less so.</p>
+      <p>Second, we remove line 29 (<monospace>catProp(good relationship with child, imp)</monospace>), and line 30 (<monospace>catProp(bad relationship with child, imp)</monospace>), and add back line 31 (<monospace>catProp(hit child once, veryimp)</monospace>). Then, it shows that in all answer sets these properties are marked unimportant, with a maximum weight of 3 and a minimum weight of 1. Additionally, the weights of these properties are close to the weight of the property <monospace>child wants to live with parent</monospace>, shown by the following output:</p>
+      <preformat>1 2≥|child wants to live with parent − bad relationship with child|≥0
+2 2≥|child wants to live with parent − good relationship with child|≥0</preformat>
+      <p>Meaning that the desires of the child are approximately equally (un)important as whether the child has a good or bad relationship with the parent.</p>
+      <p>In both situations, whether we remove the importance of the relationship or the importance of hitting the child, both analyses reveal the following:</p>
+      <preformat>1 moved without consent ≥ 6· child wants to live with parent
+2 Max weight of moved without consent is: 21
+3 Min weight of moved without consent is: 19
+4 Max weight of child wants to live with parent is: 3
+5 Min weight of child wants to live with parent is: 1</preformat>
+      <p>This judge deems indeed that moving without consent has a high weight, at least 19, while what the child wants is minimal, at most 3. An appeal judge looked at this case and disagreed with this assessment. Their reasoning is given in the following example:</p>
+      <statement id="example3">
+        <label>Example 3</label>
+        <p>The appeal court reevaluated the situation and found that the first judge had given unjustifiably great weight to the move and the implied estrangement, not evaluating properly the opinion of the child himself, who is old enough to have a reliable opinion immune to significant manipulation, having an established point of view in which the bad behavior of Parent B rather played a role. Hence, the appeal judge granted full custody to Parent A.</p>
+      </statement>
+      <p>This was encoded as follows:</p>
+      <preformat>catProp(capable of raising children, unimp; moved without consent, unimp).
+catProp(good relationship with child, imp;bad relationship with child, imp).
+catProp(hit child once, veryimp;child wants to live with parent, veryimp).
+choose(a).</preformat>
+      <p>This justification is logically consistent, resulting in 117649 models, where the weights of hitting the child and what the child desires lie between 15 and 21.</p>
+      <p>As shown in this section, we check for consistency, reveal what would need to change to recover consistency, and expose the underlying weight assumptions. Additionally, this case underscores the role of judicial discretion: while both judges work with the same facts, their differing value prioritizations lead to opposing outcomes. Our tool makes such discretion transparent and traceable, crucial for legal reasoning in systems striving for both fairness and accountability.</p>
+      <fn-group>
+        <fn id="fn4">
+          <label>4</label>
+          <p>We acknowledge there can be other reasons for this inconsistency, which we discuss in the conclusion.</p>
+        </fn>
+      </fn-group>
+    </sec>
+    <sec id="s5">
+      <label>5.</label>
+      <title>Related Work &amp; Concluding Remarks</title>
+      <p>This paper introduced a novel approach for analyzing discretionary judicial decisions in child custody cases. By reverse-engineering judicial justifications through ASP models and systematically evaluating their consistency via Python analysis, we demonstrated that it is possible to uncover implicit assumptions and inconsistencies in judicial reasoning, even when decisions appear to be well-justified on the surface.</p>
+      <p>The AI&amp;Law community has given little explicit attention to the development of formal methods for discretionary reasoning. Around the early 2000s, a line of work examined discretion directly in the context of prediction in Australian (family) case law using neural networks for knowledge discovery from database [<xref ref-type="bibr" rid="b14">14</xref>,<xref ref-type="bibr" rid="b15">15</xref>,<xref ref-type="bibr" rid="b16">16</xref>,<xref ref-type="bibr" rid="b17">17</xref>,<xref ref-type="bibr" rid="b18">18</xref>,<xref ref-type="bibr" rid="b19">19</xref>]. To our knowledge, our efforts in [<xref ref-type="bibr" rid="b8">8</xref>,<xref ref-type="bibr" rid="b9">9</xref>], where we introduced nuanced permissions<xref ref-type="fn" rid="fn5">5</xref> for the deliberation within judicial discretion, are the first to address the normative characteristics of judicial discretion and to approach judicial discretion using symbolic methods. First, using modal logic in [<xref ref-type="bibr" rid="b8">8</xref>] and later using ASP [<xref ref-type="bibr" rid="b9">9</xref>].</p>
+      <p>The use of ASP is justified due to its use of constraints and its clear connection to the theory of constraint satisfaction, see e.g. [<xref ref-type="bibr" rid="b26">26</xref>,<xref ref-type="bibr" rid="b27">27</xref>], which provides an established theoretical framework for analyzing the coherence and justification of legal reasoning. This theory defends principles of reasoning not on the basis of their validity but on their coherence with the inferential practice. Our notion of consistency aligns with the notion of coherence given here, where a justification of the judge is inconsistent when their assessment is incoherent with the final decision that has been taken.</p>
+      <p>ASP has been widely applied to legal reasoning. For example, [<xref ref-type="bibr" rid="b28">28</xref>] used deontic programming to formalize legal provisions in a system supporting judicial decision-making, with particular attention to burden of proof. Moreover, [<xref ref-type="bibr" rid="b29">29</xref>] developed an ASP-based knowledge system for representing and reasoning about legal norms. ASP’s non-monotonic nature makes it well-suited for modeling deontic concepts and avoiding classical paradoxes. Examples include Deontic Equilibrium Logic with explicit negation [<xref ref-type="bibr" rid="b30">30</xref>], implemented in ASP in [<xref ref-type="bibr" rid="b31">31</xref>]; the use of weak constraints to resolve well-known deontic paradoxes [<xref ref-type="bibr" rid="b32">32</xref>]; handling compensatory violations [<xref ref-type="bibr" rid="b33">33</xref>]; and modeling conflicting obligations for “rightful machines” [<xref ref-type="bibr" rid="b34">34</xref>].</p>
+      <p>Legal explanations in ASP are an emerging area. Specifically, [<xref ref-type="bibr" rid="b35">35</xref>] used ASP for the explanation of a decision by a court, by giving the specific article in the law that indicated whether a person made a violation or not. Additionally, the work of [<xref ref-type="bibr" rid="b36">36</xref>] proposed a tool in criminal law where the rules are encoded in ASP, and non-deterministic rules are used to generate possible hypotheses for a decision. Then, [<xref ref-type="bibr" rid="b37">37</xref>] modeled “Discretionality to Act” in an ASP-based automated legal reasoning framework, demonstrating that ASP can handle discretionary contexts.</p>
+      <p>The tool presented in this paper still has various limitations, paving several paths to future work. Immediate future work will integrate all components into a single tool, where a written justification of a case is the input, this input is formalized into ASP by the GPT-4o component, the ASP component generates all answer sets, and the output is the analysis done by Python. We acknowledge that LLMs such as GPT-4o still need to be checked to ensure they create the correct ASP encoding; however, it shows promise for a fully automatizable process. Tools like these enhance legal reasoning, making it more transparent, analyzable, and subject to critique and therefore contribute to the right to explanation<xref ref-type="fn" rid="fn6">6</xref>. This aligns with the broader goals of AI&amp;Law: not to replace judges, but to help legal systems become more consistent, transparent, and fair.</p>
+      <p>Remaining directions for future work are the following. First of all, we used numeric abstractions for weighting legally relevant properties. While we acknowledge that judges do not assign explicit numbers in practice, our framework treats these values as a mathematical metaphor for qualitative assessments. Nevertheless, further work is needed to assess how different encoding schemes (such as ordinal, fuzzy, or case-based weightings) might affect interpretability across legal domains. Due to our choice of weights, the search space for the ASP programme was <italic>n</italic><sup>7</sup> where <italic>n</italic> is the number of properties and 7 the number of weights a property can assume, given its category, but future work would include the discussion of possible constraints that reduce the number of generated explanations. In the running example, we assumed that the inconsistent justification of the judge was caused by a wrong categorization of the properties. However, there are alternative explanations, such as a property that has not been named in the judicial justification because the judge wanted to hide that they took this into account (such as race, gender, or any other discriminatory factors). Alternatively, a property could have been classified as negative by a judge, while it has a positive effect on the child’s life. More violations are discussed in [<xref ref-type="bibr" rid="b9">9</xref>], and we explore these in extensions of this work. Our framework resembles that of [<xref ref-type="bibr" rid="b39">39</xref>], where case factors support or oppose conclusions, but we focus on justification consistency rather than value-based comparisons or precedent. Future work will extend our approach to case-based analysis [<xref ref-type="bibr" rid="b40">40</xref>].</p>
+      <p>While our example focuses on child custody, future research will generalize the framework to other discretionary legal domains.</p>
+      <fn-group>
+        <fn id="fn5">
+          <label>5</label>
+          <p>Different types of preferenced permissions have their own history: Sanskrit Mīmāṃsā philosophers discussed better-not permissions, akin to our negative, permissions [<xref ref-type="bibr" rid="b20">20</xref>]. Suboptimal permissions and supererogatory actions were studied in [<xref ref-type="bibr" rid="b21">21</xref>,<xref ref-type="bibr" rid="b22">22</xref>], while neutral permissions align with liberties in legal theory [<xref ref-type="bibr" rid="b23">23</xref>,<xref ref-type="bibr" rid="b24">24</xref>,<xref ref-type="bibr" rid="b25">25</xref>].</p>
+        </fn>
+        <fn id="fn6">
+          <label>6</label>
+          <p>See, for example, [<xref ref-type="bibr" rid="b38">38</xref>] where a method involving abstract argumentation was proposed to meet this requirement for automated decision.</p>
+        </fn>
+      </fn-group>
+    </sec>
+    <ack id="acknowledgments">
+      <title>Acknowledgements</title>
+      <p>This work was supported by the Marie Speyer Excellence Grant of 2024 <italic>Formal Analysis of Discretionary Reasoning</italic>, MSE-DISCREASON, (PI: Réka Markovich), also in part by the Austrian Science Fund (FWF - 6372-N) in the <italic>Logical Methods for Deontic Explanations</italic> project, and by the European Union’s Horizon 2020 research and innovation programme under grant agreement No 101034440. And we would like to thank Éva Püsök from the District Court of Esztergom for her valuable help in case selection.</p>
+    </ack>
+  </body>
+  <back>
+    <ref-list id="bibliography1">
+      <title>References</title>
+      <ref id="b1">
+        <label>[1]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Sartorius</surname><given-names>R</given-names></name>
+          </person-group>
+          <article-title>The justification of the judicial decision</article-title>
+          <source>Ethics</source>
+          <year>1968</year>
+          <volume>78</volume>
+          <issue>3</issue>
+          <fpage>171</fpage>
+          <lpage>87</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b2">
+        <label>[2]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Pettys</surname><given-names>TE</given-names></name>
+          </person-group>
+          <article-title>Judicial Discretion in Constitutional Cases</article-title>
+          <source>JL &amp; Pol</source>
+          <year>2010</year>
+          <volume>26</volume>
+          <fpage>123</fpage>
+        </element-citation>
+      </ref>
+      <ref id="b3">
+        <label>[3]</label>
+        <element-citation publication-type="book">
+          <person-group person-group-type="author">
+            <name><surname>Raz</surname><given-names>J</given-names></name>
+          </person-group>
+          <source>The authority of law: essays on law and morality</source>
+          <publisher-loc>New York</publisher-loc>
+          <publisher-name>Oxford University Press</publisher-name>
+          <year>1979</year>
+        </element-citation>
+      </ref>
+      <ref id="b4">
+        <label>[4]</label>
+        <element-citation publication-type="book">
+          <person-group person-group-type="author">
+            <name><surname>Shiner</surname><given-names>RA</given-names></name>
+          </person-group>
+          <source>Norm and nature: the movements of legal thought</source>
+          <publisher-loc>New York</publisher-loc>
+          <publisher-name>Oxford University Press.</publisher-name>
+          <year>1992</year>
+        </element-citation>
+      </ref>
+      <ref id="b5">
+        <label>[5]</label>
+        <element-citation publication-type="book">
+          <person-group person-group-type="author">
+            <name><surname>Alexy</surname><given-names>R</given-names></name>
+          </person-group>
+          <source>A Theory of Legal Argumentation: The Theory of Rational Discourse as Theory of Legal Justification</source>
+          <publisher-name>Oxford University Press</publisher-name>
+          <year>2009</year>
+        </element-citation>
+      </ref>
+      <ref id="b6">
+        <label>[6]</label>
+        <element-citation publication-type="book">
+          <person-group person-group-type="author">
+            <name><surname>Hart</surname><given-names>HLA</given-names></name>
+          </person-group>
+          <source>The Concept of Law</source>
+          <person-group person-group-type="editor">
+            <name><surname>Raz</surname><given-names>J</given-names></name>
+            <name><surname>Bulloch</surname><given-names>PA</given-names></name>
+          </person-group>
+          <publisher-name>Oxford University Press</publisher-name>
+          <year>2012</year>
+        </element-citation>
+      </ref>
+      <ref id="b7">
+        <label>[7]</label>
+        <element-citation publication-type="book">
+          <person-group person-group-type="author">
+            <name><surname>Dworkin</surname><given-names>R</given-names></name>
+          </person-group>
+          <source>Taking rights seriously</source>
+          <publisher-name>Bloomsbury Academic</publisher-name>
+          <year>2013</year>
+        </element-citation>
+      </ref>
+      <ref id="b8">
+        <label>[8]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Dik</surname><given-names>J</given-names></name>
+            <name><surname>Markovich</surname><given-names>R</given-names></name>
+          </person-group>
+          <article-title>Modeling Judicial Discretion with Nuanced Permissions</article-title>
+          <conf-name>JURIX</conf-name>
+          <publisher-name>IOS Press BV</publisher-name>
+          <year>2024</year>
+          <fpage>48</fpage>
+          <lpage>59</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b9">
+        <label>[9]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Dik</surname><given-names>J</given-names></name>
+            <name><surname>Markovich</surname><given-names>R</given-names></name>
+          </person-group>
+          <article-title>Judicial Discretion as Normative Reasoning: Deontic Characterization of Judicial Decision Making with Answer Set Programming</article-title>
+          <conf-name>International Conference on AI and Law (ICAIL)</conf-name>
+          <year>2025</year>
+          <fpage>258</fpage>
+          <lpage>68</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b10">
+        <label>[10]</label>
+        <element-citation publication-type="book">
+          <person-group person-group-type="author">
+            <name><surname>Lifschitz</surname><given-names>V</given-names></name>
+          </person-group>
+          <source>Answer Set Programming</source>
+          <publisher-name>Springer</publisher-name>
+          <year>2019</year>
+        </element-citation>
+      </ref>
+      <ref id="b11">
+        <label>[11]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Gelfond</surname><given-names>M</given-names></name>
+            <name><surname>Lifschitz</surname><given-names>V</given-names></name>
+          </person-group>
+          <article-title>Classical negation in logic programs and disjunctive databases</article-title>
+          <source>New generation computing</source>
+          <year>1991</year>
+          <volume>9</volume>
+          <fpage>365</fpage>
+          <lpage>85</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b12">
+        <label>[12]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Brewka</surname><given-names>G</given-names></name>
+            <name><surname>Eiter</surname><given-names>T</given-names></name>
+            <name><surname>Truszczyński</surname><given-names>M</given-names></name>
+          </person-group>
+          <article-title>Answer set programming at a glance</article-title>
+          <source>Communications of the ACM</source>
+          <year>2011</year>
+          <volume>54</volume>
+          <issue>12</issue>
+          <fpage>92</fpage>
+          <lpage>103</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b13">
+        <label>[13]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Gebser</surname><given-names>M</given-names></name>
+            <name><surname>Kaminski</surname><given-names>R</given-names></name>
+            <name><surname>Kaufmann</surname><given-names>B</given-names></name>
+            <name><surname>Ostrowski</surname><given-names>M</given-names></name>
+            <name><surname>Schaub</surname><given-names>T</given-names></name>
+            <name><surname>Wanko</surname><given-names>P</given-names></name>
+          </person-group>
+          <article-title>Theory solving made easy with clingo 5</article-title>
+          <conf-name>Technical Communications of the 32nd International Conference on Logic Programming (ICLP 2016)</conf-name>
+          <publisher-name>Schloss Dagstuhl–Leibniz-Zentrum fuer Informatik</publisher-name>
+          <year>2016</year>
+          <fpage>2:1</fpage>
+          <lpage>2:15</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b14">
+        <label>[14]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Schild</surname><given-names>UJ</given-names></name>
+            <name><surname>Zeleznikow</surname><given-names>J</given-names></name>
+          </person-group>
+          <article-title>A taxonomy for modelling discretionary decision making in the legal domain</article-title>
+          <conf-name>Proceedings of the 10th international conference on Artificial intelligence and law</conf-name>
+          <year>2005</year>
+          <fpage>60</fpage>
+          <lpage>4</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b15">
+        <label>[15]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Kannai</surname><given-names>R</given-names></name>
+            <name><surname>Schild</surname><given-names>U</given-names></name>
+            <name><surname>Zeleznikow</surname><given-names>J</given-names></name>
+          </person-group>
+          <article-title>Modeling the evolution of legal discretion. an artificial intelligence approach</article-title>
+          <source>Ratio Juris</source>
+          <year>2007</year>
+          <volume>20</volume>
+          <issue>4</issue>
+          <fpage>530</fpage>
+          <lpage>58</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b16">
+        <label>[16]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Stranieri</surname><given-names>A</given-names></name>
+            <name><surname>Zeleznikow</surname><given-names>J</given-names></name>
+          </person-group>
+          <article-title>The Role of Open Texture and Stare Decisis in Data Mining Discretion</article-title>
+          <conf-name>Legal Knowledge Based System JURIX 1998</conf-name>
+          <year>1998</year>
+          <fpage>100</fpage>
+          <lpage>11</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b17">
+        <label>[17]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Kerner</surname><given-names>YH</given-names></name>
+            <name><surname>Schild</surname><given-names>U</given-names></name>
+            <name><surname>Zeleznikow</surname><given-names>J</given-names></name>
+          </person-group>
+          <article-title>Developing computational models of discretion to build legal knowledge based systems</article-title>
+          <conf-name>Proceedings of the 7th International Conference on Artificial Intelligence and Law. ICAIL ’99</conf-name>
+          <publisher-loc>New York, NY, USA</publisher-loc>
+          <publisher-name>Association for Computing Machinery</publisher-name>
+          <year>1999</year>
+          <fpage>206</fpage>
+          <lpage>213</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b18">
+        <label>[18]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Stranieri</surname><given-names>A</given-names></name>
+            <name><surname>Yearwood</surname><given-names>J</given-names></name>
+            <name><surname>Zeleznikow</surname><given-names>J</given-names></name>
+          </person-group>
+          <article-title>Tools for World Wide Web based legal decision support systems</article-title>
+          <conf-name>Proceedings of ICAIL ’01</conf-name>
+          <publisher-loc>New York, NY, USA</publisher-loc>
+          <publisher-name>Association for Computing Machinery</publisher-name>
+          <year>2001</year>
+          <fpage>206</fpage>
+          <lpage>214</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b19">
+        <label>[19]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Stranieri</surname><given-names>A</given-names></name>
+            <name><surname>Zeleznikow</surname><given-names>J</given-names></name>
+            <name><surname>Gawler</surname><given-names>M</given-names></name>
+            <name><surname>Lewis</surname><given-names>B</given-names></name>
+          </person-group>
+          <article-title>A hybrid rule–neural approach for the automation of legal reasoning in the discretionary domain of family law in Australia</article-title>
+          <source>Artificial Intelligence and Law</source>
+          <year>1999</year>
+          <volume>7</volume>
+          <fpage>153</fpage>
+          <lpage>183</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b20">
+        <label>[20]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Ciabattoni</surname><given-names>A</given-names></name>
+            <name><surname>Dik</surname><given-names>J</given-names></name>
+            <name><surname>Freschi</surname><given-names>E</given-names></name>
+          </person-group>
+          <article-title>Disambiguating Permissions: A contribution from Mīmāṃsā</article-title>
+          <conf-name>Deontic Logic and Normative Systems 16th International Conference (DEON 2023)</conf-name>
+          <year>2023</year>
+          <fpage>99</fpage>
+          <lpage>118</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b21">
+        <label>[21]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>McNamara</surname><given-names>P</given-names></name>
+          </person-group>
+          <article-title>Doing well enough: Toward a logic for common-sense morality</article-title>
+          <source>Studia Logica</source>
+          <year>1996</year>
+          <volume>57</volume>
+          <fpage>167</fpage>
+          <lpage>92</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b22">
+        <label>[22]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>McNamara</surname><given-names>P</given-names></name>
+          </person-group>
+          <article-title>Extensions and Variations of the DWE Framework with Applications</article-title>
+          <conf-name>Deontic Logic and Normative Systems 16th International Conference, DEON 2023</conf-name>
+          <year>2023</year>
+          <fpage>177</fpage>
+          <lpage>97</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b23">
+        <label>[23]</label>
+        <element-citation publication-type="book">
+          <person-group person-group-type="author">
+            <name><surname>Kelsen</surname><given-names>H</given-names></name>
+          </person-group>
+          <source>Pure theory of law</source>
+          <publisher-name>Univ of California Press</publisher-name>
+          <year>1967</year>
+        </element-citation>
+      </ref>
+      <ref id="b24">
+        <label>[24]</label>
+        <element-citation publication-type="book">
+          <person-group person-group-type="author">
+            <name><surname>Bentham</surname><given-names>J</given-names></name>
+          </person-group>
+          <source>The works</source>
+          <volume>3</volume>
+          <publisher-name>Tait</publisher-name>
+          <year>1843</year>
+        </element-citation>
+      </ref>
+      <ref id="b25">
+        <label>[25]</label>
+        <element-citation publication-type="book">
+          <person-group person-group-type="author">
+            <name><surname>Hart</surname><given-names>HLA</given-names></name>
+          </person-group>
+          <source>Essays on Bentham</source>
+          <publisher-name>Clarendon</publisher-name>
+          <year>1982</year>
+        </element-citation>
+      </ref>
+      <ref id="b26">
+        <label>[26]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Thagard</surname><given-names>P</given-names></name>
+            <name><surname>Verbeurgt</surname><given-names>K</given-names></name>
+          </person-group>
+          <article-title>Coherence as constraint satisfaction</article-title>
+          <source>Cognitive science</source>
+          <year>1998</year>
+          <volume>22</volume>
+          <issue>1</issue>
+          <fpage>1</fpage>
+          <lpage>24</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b27">
+        <label>[27]</label>
+        <element-citation publication-type="chapter">
+          <person-group person-group-type="author">
+            <name><surname>Araszkiewicz</surname><given-names>M</given-names></name>
+          </person-group>
+          <chapter-title>Limits of constraint satisfaction theory of coherence as a theory of (legal) reasoning</chapter-title>
+          <source>Coherence: Insights from philosophy, jurisprudence and artificial intelligence</source>
+          <publisher-name>Springer</publisher-name>
+          <year>2013</year>
+          <fpage>217</fpage>
+          <lpage>41</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b28">
+        <label>[28]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Beierle</surname><given-names>C</given-names></name>
+            <name><surname>Freund</surname><given-names>B</given-names></name>
+            <name><surname>Kern-Isberner</surname><given-names>G</given-names></name>
+            <name><surname>Thimm</surname><given-names>M</given-names></name>
+          </person-group>
+          <article-title>Using defeasible logic programming for argumentation-based decision support in private law</article-title>
+          <conf-name>Computational Models of Argument</conf-name>
+          <publisher-name>IOS Press</publisher-name>
+          <year>2010</year>
+          <fpage>87</fpage>
+          <lpage>98</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b29">
+        <label>[29]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Aravanis</surname><given-names>T</given-names></name>
+            <name><surname>Demiris</surname><given-names>K</given-names></name>
+            <name><surname>Peppas</surname><given-names>P</given-names></name>
+          </person-group>
+          <article-title>Legal reasoning in answer set programming</article-title>
+          <conf-name>2018 IEEE 30th International Conference on Tools with Artificial Intelligence (ICTAI)</conf-name>
+          <publisher-name>IEEE</publisher-name>
+          <year>2018</year>
+          <fpage>302</fpage>
+          <lpage>6</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b30">
+        <label>[30]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Cabalar</surname><given-names>P</given-names></name>
+            <name><surname>Ciabattoni</surname><given-names>A</given-names></name>
+            <name><surname>van der Torre</surname><given-names>L</given-names></name>
+          </person-group>
+          <article-title>Deontic equilibrium logic with explicit negation</article-title>
+          <conf-name>European Conference on Logics in Artificial Intelligence</conf-name>
+          <publisher-name>Springer</publisher-name>
+          <year>2023</year>
+          <fpage>498</fpage>
+          <lpage>514</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b31">
+        <label>[31]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Cabalar</surname><given-names>P</given-names></name>
+            <name><surname>Manteiga</surname><given-names>O</given-names></name>
+          </person-group>
+          <article-title>deolingo: Extending Answer Set Programming with Deontic Reasoning</article-title>
+          <conf-name>Proceedings of the 17th International Conference on Deontic Logic and Normative Systems (DEON 2025)</conf-name>
+          <fpage>61</fpage>
+          <lpage>76</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b32">
+        <label>[32]</label>
+        <element-citation publication-type="preprint">
+          <person-group person-group-type="author">
+            <name><surname>Hatschka</surname><given-names>C</given-names></name>
+            <name><surname>Ciabattoni</surname><given-names>A</given-names></name>
+            <name><surname>Eiter</surname><given-names>T</given-names></name>
+          </person-group>
+          <article-title>Deontic Paradoxes in ASP with Weak Constraints</article-title>
+          <source>arXiv preprint arXiv:230815870</source>
+          <year>2023</year>
+          <fpage>367</fpage>
+          <lpage>80</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b33">
+        <label>[33]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Governatori</surname><given-names>G</given-names></name>
+          </person-group>
+          <article-title>An ASP implementation of defeasible deontic logic</article-title>
+          <source>KI-Künstliche Intelligenz</source>
+          <year>2024</year>
+          <volume>39</volume>
+          <fpage>79</fpage>
+          <lpage>88</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b34">
+        <label>[34]</label>
+        <element-citation publication-type="chapter">
+          <person-group person-group-type="author">
+            <name><surname>Wright</surname><given-names>AT</given-names></name>
+          </person-group>
+          <chapter-title>A Deontic Logic for Programming Rightful Machines: Kant’s Normative Demand for Consistency in the Law</chapter-title>
+          <person-group person-group-type="editor">
+            <name><surname>Bentzen</surname><given-names>B</given-names></name>
+            <name><surname>Liao</surname><given-names>B</given-names></name>
+            <name><surname>Xu</surname><given-names>T</given-names></name>
+          </person-group>
+          <source>Logics for Ai and Law: Proceedings (Lingai) and (Lail)</source>
+          <year>2023</year>
+          <fpage>208</fpage>
+          <lpage>22</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b35">
+        <label>[35]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Sileno</surname><given-names>G</given-names></name>
+            <etal/>
+          </person-group>
+          <article-title>Answer Set Programming for Legal Decision Support and Explanation</article-title>
+          <conf-name>Legal Knowledge and Information Systems: JURIX 2023: The Thirty-sixth Annual Conference, Maastricht, the Netherlands, 18-20 December 2023</conf-name>
+          <volume>379</volume>
+          <publisher-name>SAGE Publications Limited</publisher-name>
+          <year>2023</year>
+          <fpage>383</fpage>
+        </element-citation>
+      </ref>
+      <ref id="b36">
+        <label>[36]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Dovier</surname><given-names>A</given-names></name>
+            <name><surname>Dreossi</surname><given-names>T</given-names></name>
+            <name><surname>Formisano</surname><given-names>A</given-names></name>
+            <etal/>
+          </person-group>
+          <article-title>XAI-LAW Towards a logic programming tool for taking and explaining legal decisions</article-title>
+          <conf-name>CEUR WORKSHOP PROCEEDINGS</conf-name>
+          <volume>3733</volume>
+          <publisher-name>CEUR-WS</publisher-name>
+          <year>2024</year>
+        </element-citation>
+      </ref>
+      <ref id="b37">
+        <label>[37]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Arias</surname><given-names>J</given-names></name>
+            <name><surname>Moreno-Rebato</surname><given-names>M</given-names></name>
+            <name><surname>Rodriguez-García</surname><given-names>JA</given-names></name>
+            <name><surname>Ossowski</surname><given-names>S</given-names></name>
+          </person-group>
+          <article-title>Automated legal reasoning with discretion to act using s (LAW)</article-title>
+          <source>Artificial Intelligence and Law</source>
+          <year>2024</year>
+          <volume>32</volume>
+          <fpage>1141</fpage>
+          <lpage>64</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b38">
+        <label>[38]</label>
+        <element-citation publication-type="confproc">
+          <person-group person-group-type="author">
+            <name><surname>Liga</surname><given-names>LYD</given-names></name>
+            <name><surname>Markovich</surname><given-names>R</given-names></name>
+          </person-group>
+          <article-title>Addressing the Right to Explanation and the Right to Challenge through Hybrid-AI: Symbolic Constraints over Large Language Models via Prompt Engineering</article-title>
+          <conf-name>Proceedings of the 20th International Conference on AI and Law</conf-name>
+          <year>2025</year>
+          <fpage>228</fpage>
+          <lpage>37</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b39">
+        <label>[39]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Bench-Capon</surname><given-names>T</given-names></name>
+            <name><surname>Sartor</surname><given-names>G</given-names></name>
+          </person-group>
+          <article-title>A model of legal reasoning with cases incorporating theories and values</article-title>
+          <source>Artificial Intelligence</source>
+          <year>2003</year>
+          <volume>150</volume>
+          <issue>1-2</issue>
+          <fpage>97</fpage>
+          <lpage>143</lpage>
+        </element-citation>
+      </ref>
+      <ref id="b40">
+        <label>[40]</label>
+        <element-citation publication-type="journal">
+          <person-group person-group-type="author">
+            <name><surname>Canavotto</surname><given-names>I</given-names></name>
+          </person-group>
+          <article-title>Reasoning with inconsistent precedents</article-title>
+          <source>Artificial Intelligence and Law</source>
+          <year>2025</year>
+          <volume>33</volume>
+          <issue>1</issue>
+          <fpage>137</fpage>
+          <lpage>66</lpage>
+        </element-citation>
+      </ref>
+    </ref-list>
+  </back>
+</book-part>
